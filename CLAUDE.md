@@ -17,12 +17,14 @@ There is no application code here, no test suite, and no language toolchain to s
 
 ## Architecture notes that are not obvious from one file
 
-Four host paths are shared into the container, and changes to anything under the writable ones are real edits to host state:
+Six host paths are shared into the container (plus a forwarded ssh-agent socket, which is not a file you edit), and changes to anything under the writable ones are real edits to host state:
 
 - `/mnt/c/work` → `/work` (the WSL view of the Windows `C:\work` directory; this is the working tree)
 - `$HOME/.claude` → `/home/roby/.claude` (Claude Code config + memory; shared with the host's Claude Code)
 - `$HOME/.config/gh` → `/home/roby/.config/gh` read-only (gh auth; do `gh auth login` on the host first — re-auth must happen on the host)
 - `$HOME/.gitconfig` → `/home/roby/.gitconfig.host` read-only (host git identity)
+- `$HOME/.ssh/known_hosts` → `/home/roby/.ssh/known_hosts` read-only (host key trust; read-only means ssh cannot record a new host from inside)
+- `$HOME/.ssh/config` → `/home/roby/.ssh/config` read-only (needed for the tangled.org `Host` block, whose `User` is the account DID)
 
 The rest of `/home/roby` lives in a named podman volume `ccontainer-home`, so shell history, npm caches, and similar persist across `--rm` runs without leaking into the host home.
 
@@ -34,10 +36,13 @@ UID alignment uses `--userns=keep-id` plus a `roby` user created at uid 1000 in 
 
 `/etc/npmrc` is baked into the image with `ignore-scripts=true` after the bootstrap installs, so every subsequent `npm install` and `npx` inside the container skips `pre/post install` lifecycle hooks by default. This is the standard defense against the Shai-Hulud-class self-propagating npm worms (first observed Sep 2025; Mini Shai-Hulud hit `@tanstack/*`, Mistral AI, UiPath, etc. in May 2026), which detonate their payload from a poisoned package's `postinstall` (v1) or `preinstall` (v2) hook the moment `npm install` or `npx <pkg>` touches the package. The two bootstrap installs run *before* the npmrc is written: the npm self-upgrade adds `--ignore-scripts` for belt-and-braces, and the `@anthropic-ai/claude-code` install passes `--allow-scripts=@anthropic-ai/claude-code` so its legitimate postinstall (which swaps the placeholder stub for the platform-native binary) can run. The explicit allowlist flag is required since npm 12, which blocks install-time lifecycle scripts by default (warning only, no error) unless the package is named in `allow-scripts` — the old install-before-npmrc ordering alone no longer suffices. The host mirrors this protection with `ignore-scripts=true` in `~/.npmrc`. If a package genuinely needs its install hook (rare — usually a native-module dep), pass `--ignore-scripts=false` per command after auditing the source.
 
+Git over SSH deliberately does **not** mount the private key, because `:ro` blocks writes but not reads — a mounted key could be read and exfiltrated by anything running in the container, which is precisely the Shai-Hulud payload. Instead `setup_ssh_agent` in `run.sh` starts an agent on the host at `~/.ssh/agent.sock` and bind-mounts only that socket. The agent signs on request and cannot export a key, so a compromised container can push as the user while it runs but cannot keep the credential. The agent must run in WSL, not Windows: the Windows OpenSSH agent is a named pipe and podman can only bind-mount a Unix socket. GitHub is outside this entirely — its remotes are all HTTPS with a PAT through the `gh` credential helper, so no GitHub SSH key exists to steal.
+
 `run.sh` and `rebuild.sh` inherit this protection structurally — both rebuild from `Containerfile`, so the `/etc/npmrc` is recreated on every image build. `rebuild.sh --no-cache` is the way to confirm the layer rebuilds cleanly after editing the hardening.
 
 ## Things to keep in mind when editing
 
 - `Containerfile` runs as root until the final `USER roby`. Anything that needs to land in `roby`'s home must either run after that line or be placed in `/etc/skel` / a shared location.
 - `run.sh` uses `set -euo pipefail` and `exec podman run --rm -it ...`; the container is ephemeral by design — only `ccontainer-home` and the bind mounts survive.
+- The `ccontainer-home` volume has its own `/home/roby/.ssh`, which can hold files that compete with the mounts — a leftover keypair was found there in Oct 2026, generated inside an earlier container session. Mounting individual files into that directory also makes podman create empty placeholder files in the volume for any mount target that does not exist. When reasoning about what SSH sees inside the container, check the volume as well as the mounts: `podman run --rm -v ccontainer-home:/h ccontainer:latest ls -la /h/.ssh`.
 - `.claude/settings.local.json` is a permission allowlist for Claude Code running on the host against this directory; it is not consumed by the container build.
