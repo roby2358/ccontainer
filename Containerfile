@@ -54,6 +54,10 @@ RUN userdel -r node 2>/dev/null || true \
     && useradd -m -u 1000 -s /bin/bash roby \
     && echo 'roby ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/roby
 
+# The npm prefix is root-owned and the container is --rm, so an in-place update
+# could neither write nor persist. run.sh warns; rebuild.sh does the update.
+ENV DISABLE_AUTOUPDATER=1
+
 USER roby
 WORKDIR /work
 CMD ["bash", "-l"]

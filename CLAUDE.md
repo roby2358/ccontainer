@@ -43,6 +43,7 @@ Git over SSH deliberately does **not** mount the private key, because `:ro` bloc
 ## Things to keep in mind when editing
 
 - `Containerfile` runs as root until the final `USER roby`. Anything that needs to land in `roby`'s home must either run after that line or be placed in `/etc/skel` / a shared location.
+- Claude Code's auto-updater is off (`ENV DISABLE_AUTOUPDATER=1`) because `/usr/local` is root-owned and the container is `--rm`. Updates come from `./rebuild.sh`, prompted by the `run.sh` version check.
 - `run.sh` uses `set -euo pipefail` and `exec podman run --rm -it ...`; the container is ephemeral by design — only `ccontainer-home` and the bind mounts survive.
 - The `ccontainer-home` volume has its own `/home/roby/.ssh`, which can hold files that compete with the mounts — a leftover keypair was found there in Oct 2026, generated inside an earlier container session. Mounting individual files into that directory also makes podman create empty placeholder files in the volume for any mount target that does not exist. When reasoning about what SSH sees inside the container, check the volume as well as the mounts: `podman run --rm -v ccontainer-home:/h ccontainer:latest ls -la /h/.ssh`.
 - `.claude/settings.local.json` is a permission allowlist for Claude Code running on the host against this directory; it is not consumed by the container build.
