@@ -27,7 +27,8 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://just.systems/install.sh \
 
 RUN npm install -g --ignore-scripts npm@latest \
     && npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code \
-    && echo 'ignore-scripts=true' > /etc/npmrc
+    && mkdir -p /usr/local/etc \
+    && echo 'ignore-scripts=true' > /usr/local/etc/npmrc
 
 RUN { \
         echo "alias cc='echo \"Remember to compact! (ccn if no context)\" && claude --dangerously-skip-permissions --continue'"; \
