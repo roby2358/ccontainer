@@ -4,29 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A small sandboxed dev container for running Claude Code on Windows/WSL2 via podman. The image bundles `claude-code`, `gh`, `git`, `uv`, `just`, `ripgrep`, and Node.js (current LTS, via the `node:lts-bookworm-slim` base). Inside the container, the alias `cc` runs `claude --dangerously-skip-permissions`.
+A small sandboxed dev container for running Claude Code, Google Antigravity CLI (`agy`) and OpenAI Codex CLI on Windows/WSL2 via podman. The image bundles `claude-code`, `agy`, `codex`, `zsh`, `gh`, `git`, `uv`, `just`, `ripgrep`, and Node.js (current LTS, via the `node:lts-bookworm-slim` base). The container launches zsh. `ccc`/`ccn` run Claude Code, `aaa`/`aan` run `agy` and `ddd`/`ddn` run Codex, all with permission prompts off (first of each pair continues the last session). The aliases live in the repo's `zshrc`.
 
-There is no application code here, no test suite, and no language toolchain to set up. Edits land in `Containerfile`, `run.sh`, or `rebuild.sh`.
+There is no application code here, no test suite, and no language toolchain to set up. Edits land in `Containerfile`, `zshrc`, `zshenv`, `run.sh`, or `rebuild.sh`.
 
 ## Common commands
 
-- Build + run: `./run.sh` — runs a plain `podman build` (cache-heavy, near-instant once warm) and then `podman run` with all bind mounts. Before building it does two soft version checks and prints a warning if newer versions exist: installed `claude-code` vs the npm registry, and the local `node:lts-bookworm-slim` digest vs Docker Hub. The checks never mutate anything — `./rebuild.sh` is what acts on them.
+- Build + run: `./run.sh` — runs a plain `podman build` (cache-heavy, near-instant once warm) and then `podman run` with all bind mounts. Before building it does four soft version checks and prints a warning if newer versions exist: installed `claude-code` vs the npm registry, installed `agy` vs the Antigravity release manifest, installed `codex` vs the npm registry, and the local `node:lts-bookworm-slim` digest vs Docker Hub. The checks never mutate anything — `./rebuild.sh` is what acts on them.
 - Force a fresh image: `./rebuild.sh` — does an explicit `podman pull docker.io/library/node:lts-bookworm-slim` and then `podman build --no-cache`. The separate pull replaces the build's old `--pull=newer`, which in podman 4.9.x could silently no-op on a re-pushed tag and leave the build on a stale cached base; the explicit fully-qualified pull always queries the registry and fails loudly if it can't reach docker.io. Use this when a check warns about a stale claude-code or node base, or after non-trivial `Containerfile` edits.
 - Build image manually: `podman build -t ccontainer:latest .`
 - Reset persistent home: `podman volume rm ccontainer-home`
 
 ## Architecture notes that are not obvious from one file
 
-Six host paths are shared into the container (plus a forwarded ssh-agent socket, which is not a file you edit), and changes to anything under the writable ones are real edits to host state:
+Seven host paths are shared into the container (plus a forwarded ssh-agent socket, which is not a file you edit), and changes to anything under the writable ones are real edits to host state:
 
 - `/mnt/c/work` → `/work` (the WSL view of the Windows `C:\work` directory; this is the working tree)
 - `$HOME/.claude` → `/home/roby/.claude` (Claude Code config + memory; shared with the host's Claude Code)
+- `$HOME/.gemini` → `/home/roby/.gemini` (Antigravity CLI config, skills, auth; shared with the host's `agy`, mounted when present)
 - `$HOME/.config/gh` → `/home/roby/.config/gh` read-only (gh auth; do `gh auth login` on the host first — re-auth must happen on the host)
 - `$HOME/.gitconfig` → `/home/roby/.gitconfig.host` read-only (host git identity)
 - `$HOME/.ssh/known_hosts` → `/home/roby/.ssh/known_hosts` read-only (host key trust; read-only means ssh cannot record a new host from inside)
 - `$HOME/.ssh/config` → `/home/roby/.ssh/config` read-only (needed for the tangled.org `Host` block, whose `User` is the account DID)
 
 The rest of `/home/roby` lives in a named podman volume `ccontainer-home`, so shell history, npm caches, and similar persist across `--rm` runs without leaking into the host home.
+
+`~/.zshrc` is in the volume, which keeps its own copy of the home directory across rebuilds, so the image does not ship one. Instead `zshenv` (appended to `/etc/zsh/zshenv`) adds `source /etc/ccontainer/zshrc` to `~/.zshrc` if it is missing. zsh does not read `~/.bashrc`; per-user environment belongs in `~/.zprofile` (not `~/.zshenv`, because `/etc/profile` resets `PATH` afterwards).
+
+Codex config and login (`~/.codex`) stay in the volume; they are not shared with the host.
 
 Git identity + auth wiring spans the Containerfile and `run.sh`. On login, `/etc/profile.d/gitconfig-init.sh` (written during the image build) generates `~/.gitconfig` if one doesn't already exist in the volume: it `[include]`s the read-only host `.gitconfig.host` , overrides the credential helper to `!gh auth git-credential`, and forces LF line endings (`core.autocrlf = false`, `core.eol = lf`) regardless of the host setting. The effect is that `git push` inside the container reuses the host `gh` token (via the read-only `~/.config/gh` mount) without needing a separate credential setup. If the wiring looks wrong, deleting `~/.gitconfig` from the `ccontainer-home` volume will cause it to be regenerated on next login.
 

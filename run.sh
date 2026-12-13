@@ -15,6 +15,29 @@ check_claude_code() {
     echo "claude-code: $installed installed, $latest available — run ./rebuild.sh to update" >&2
 }
 
+check_agy() {
+    local installed latest arch
+    case "$(uname -m)" in
+        x86_64)  arch=amd64 ;;
+        aarch64) arch=arm64 ;;
+        *)       return 0 ;;
+    esac
+    installed=$(podman run --rm "$IMAGE" agy --version 2>/dev/null | awk '{print $1}') || return 0
+    latest=$(curl -fsSL --max-time 3 "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${arch}.json" 2>/dev/null \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null) || return 0
+    [[ -n "$installed" && -n "$latest" && "$installed" != "$latest" ]] || return 0
+    echo "agy: $installed installed, $latest available — run ./rebuild.sh to update" >&2
+}
+
+check_codex() {
+    local installed latest
+    installed=$(podman run --rm "$IMAGE" codex --version 2>/dev/null | awk '{print $2}') || return 0
+    latest=$(curl -fsSL --max-time 3 https://registry.npmjs.org/@openai/codex/latest 2>/dev/null \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null) || return 0
+    [[ -n "$installed" && -n "$latest" && "$installed" != "$latest" ]] || return 0
+    echo "codex: $installed installed, $latest available — run ./rebuild.sh to update" >&2
+}
+
 check_node_base() {
     local local_digests remote_digests arch d
     # podman records both the multi-arch index digest and the per-arch manifest digest
@@ -43,6 +66,8 @@ print(next((i['digest'] for i in d['images'] if i['architecture'] == '$arch'), '
 }
 
 check_host_paths() {
+    [[ -d "$HOME/.gemini" ]] \
+        || echo "warning: $HOME/.gemini not found — run 'agy login' on the host first" >&2
     [[ -d "$HOME/.config/gh" ]] \
         || echo "warning: $HOME/.config/gh not found — run 'gh auth login' on the host first" >&2
     [[ -f "$HOME/.gitconfig" ]] \
@@ -90,6 +115,8 @@ setup_ssh_agent() {
 }
 
 check_claude_code
+check_agy
+check_codex
 check_node_base
 check_host_paths
 setup_ssh_agent
@@ -100,6 +127,7 @@ podman build -q -t "$IMAGE" .
 # starts on hosts without them (rootless podman cannot create missing
 # host-side mount sources).
 extra_mounts=()
+[[ -d "$HOME/.gemini" ]] && extra_mounts+=(-v "$HOME/.gemini:/home/roby/.gemini")
 [[ -d /data/littlebrain ]] && extra_mounts+=(-v /data/littlebrain:/data/littlebrain)
 # Git over SSH, for Bitbucket and tangled.org (GitHub is HTTPS/PAT via the gh
 # credential helper and needs no key). The private key is deliberately NOT

@@ -1,8 +1,16 @@
 # ccontainer
 
-A container to run Claude Code with `--dangerously-skip-permissions` while keeping the host protected. Targets Windows + WSL2 + podman.
+A container to run Claude Code, Google Antigravity CLI (`agy`) and OpenAI Codex CLI with permission prompts off while keeping the host protected. Targets Windows + WSL2 + podman.
 
-Bundles Claude Code plus the usual dev utilities (see `Containerfile`). Inside the container, `cc` aliases `claude --dangerously-skip-permissions` — safe-ish because the container is the sandbox. Don't run that alias on your host.
+Bundles Claude Code, Antigravity CLI, Codex CLI, plus the usual dev utilities (see `Containerfile`). The container launches zsh with these aliases (defined in `zshrc`), safe-ish because the container is the sandbox. Don't run them on your host.
+
+| Tool | Continue last session | New session |
+|---|---|---|
+| Claude Code | `ccc` | `ccn` |
+| Antigravity | `aaa` | `aan` |
+| Codex | `ddd` | `ddn` |
+
+For a first Codex login inside the container, use `codex login --device-auth`.
 
 ## Prereqs (on the WSL host)
 
@@ -16,12 +24,12 @@ Bundles Claude Code plus the usual dev utilities (see `Containerfile`). Inside t
 ./run.sh
 ```
 
-Auto-builds `ccontainer:latest` on first run. Then `cc` inside.
+Auto-builds `ccontainer:latest` on first run. Then `ccc` inside.
 
 ## What persists
 
 - `/work` ← host `/mnt/c/work` (your code)
-- `~/.claude`, `~/.config/gh` ← bind-mounted from host (plus `~/.ssh/known_hosts` and `~/.ssh/config` read-only — see Git over SSH)
+- `~/.claude`, `~/.gemini`, `~/.config/gh` ← bind-mounted from host (plus `~/.ssh/known_hosts` and `~/.ssh/config` read-only — see Git over SSH)
 - everything else in `/home/roby` ← podman volume `ccontainer-home`
 
 Container itself is `--rm`.
