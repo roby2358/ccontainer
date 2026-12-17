@@ -29,7 +29,7 @@ Auto-builds `ccontainer:latest` on first run. Then `ccc` inside.
 ## What persists
 
 - `/work` ← host `/mnt/c/work` (your code)
-- `~/.claude`, `~/.gemini`, `~/.config/gh` ← bind-mounted from host (plus `~/.ssh/known_hosts` and `~/.ssh/config` read-only — see Git over SSH)
+- `~/.claude`, `~/.gemini`, `~/.config/gh`, `~/.config/bluesky` (read-only) ← bind-mounted from host (plus `~/.ssh/known_hosts` and `~/.ssh/config` read-only — see Git over SSH)
 - everything else in `/home/roby` ← podman volume `ccontainer-home`
 
 Container itself is `--rm`.

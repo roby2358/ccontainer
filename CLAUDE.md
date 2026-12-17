@@ -17,12 +17,13 @@ There is no application code here, no test suite, and no language toolchain to s
 
 ## Architecture notes that are not obvious from one file
 
-Seven host paths are shared into the container (plus a forwarded ssh-agent socket, which is not a file you edit), and changes to anything under the writable ones are real edits to host state:
+Eight host paths are shared into the container (plus a forwarded ssh-agent socket, which is not a file you edit), and changes to anything under the writable ones are real edits to host state:
 
 - `/mnt/c/work` → `/work` (the WSL view of the Windows `C:\work` directory; this is the working tree)
 - `$HOME/.claude` → `/home/roby/.claude` (Claude Code config + memory; shared with the host's Claude Code)
 - `$HOME/.gemini` → `/home/roby/.gemini` (Antigravity CLI config, skills, auth; shared with the host's `agy`, mounted when present)
 - `$HOME/.config/gh` → `/home/roby/.config/gh` read-only (gh auth; do `gh auth login` on the host first — re-auth must happen on the host)
+- `$HOME/.config/bluesky` → `/home/roby/.config/bluesky` read-only (Bluesky config; mounted when present)
 - `$HOME/.gitconfig` → `/home/roby/.gitconfig.host` read-only (host git identity)
 - `$HOME/.ssh/known_hosts` → `/home/roby/.ssh/known_hosts` read-only (host key trust; read-only means ssh cannot record a new host from inside)
 - `$HOME/.ssh/config` → `/home/roby/.ssh/config` read-only (needed for the tangled.org `Host` block, whose `User` is the account DID)
