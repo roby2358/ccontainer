@@ -72,6 +72,8 @@ check_host_paths() {
         || echo "warning: $HOME/.config/gh not found — run 'gh auth login' on the host first" >&2
     [[ -d "$HOME/.config/bluesky" ]] \
         || echo "warning: $HOME/.config/bluesky not found — bluesky config will not be mounted in the container" >&2
+    [[ -d "$HOME/.config/deviantart" ]] \
+        || echo "warning: $HOME/.config/deviantart not found — deviantart config will not be mounted in the container" >&2
     [[ -f "$HOME/.gitconfig" ]] \
         || echo "warning: $HOME/.gitconfig not found — set user.name/user.email on the host first" >&2
     [[ -d "$HOME/.ssh" ]] \
@@ -131,6 +133,7 @@ podman build -q -t "$IMAGE" .
 extra_mounts=()
 [[ -d "$HOME/.gemini" ]] && extra_mounts+=(-v "$HOME/.gemini:/home/roby/.gemini")
 [[ -d "$HOME/.config/bluesky" ]] && extra_mounts+=(-v "$HOME/.config/bluesky:/home/roby/.config/bluesky:ro")
+[[ -d "$HOME/.config/deviantart" ]] && extra_mounts+=(-v "$HOME/.config/deviantart:/home/roby/.config/deviantart:ro")
 [[ -d /data/littlebrain ]] && extra_mounts+=(-v /data/littlebrain:/data/littlebrain)
 # Git over SSH, for Bitbucket and tangled.org (GitHub is HTTPS/PAT via the gh
 # credential helper and needs no key). The private key is deliberately NOT
