@@ -28,6 +28,7 @@ Nine host paths are shared into the container (plus a forwarded ssh-agent socket
 - `$HOME/.gitconfig` → `/home/roby/.gitconfig.host` read-only (host git identity)
 - `$HOME/.ssh/known_hosts` → `/home/roby/.ssh/known_hosts` read-only (host key trust; read-only means ssh cannot record a new host from inside)
 - `$HOME/.ssh/config` → `/home/roby/.ssh/config` read-only (needed for the tangled.org `Host` block, whose `User` is the account DID)
+- `/usr/lib/wsl` → `/usr/lib/wsl` read-only + `--device /dev/dxg` (WSL2 GPU / CUDA passthrough, mounted when present; `/etc/profile.d/wsl-gpu.sh` adds `/usr/lib/wsl/lib` to `PATH` and refreshes `ldconfig` so `nvidia-smi` and `libcuda.so.1` work without needing `nvidia-ctk`/CDI)
 
 The rest of `/home/roby` lives in a named podman volume `ccontainer-home`, so shell history, npm caches, and similar persist across `--rm` runs without leaking into the host home.
 

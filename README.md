@@ -30,6 +30,7 @@ Auto-builds `ccontainer:latest` on first run. Then `ccc` inside.
 
 - `/work` ← host `/mnt/c/work` (your code)
 - `~/.claude`, `~/.gemini`, `~/.config/gh`, `~/.config/bluesky`, `~/.config/deviantart` (read-only) ← bind-mounted from host (plus `~/.ssh/known_hosts` and `~/.ssh/config` read-only — see Git over SSH)
+- `/dev/dxg` and `/usr/lib/wsl` (read-only) ← WSL2 GPU / CUDA passthrough (when present)
 - everything else in `/home/roby` ← podman volume `ccontainer-home`
 
 Container itself is `--rm`.

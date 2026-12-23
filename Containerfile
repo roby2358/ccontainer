@@ -57,7 +57,19 @@ RUN { \
         echo '        echo "    eol = lf"'; \
         echo '    } > "$HOME/.gitconfig"'; \
         echo 'fi'; \
-    } > /etc/profile.d/gitconfig-init.sh
+    } > /etc/profile.d/gitconfig-init.sh \
+    && echo '/usr/lib/wsl/lib' > /etc/ld.so.conf.d/wsl.conf \
+    && { \
+        echo 'if [ -d /usr/lib/wsl/lib ]; then'; \
+        echo '    case ":$PATH:" in'; \
+        echo '        *:/usr/lib/wsl/lib:*) ;;'; \
+        echo '        *) export PATH="$PATH:/usr/lib/wsl/lib" ;;'; \
+        echo '    esac'; \
+        echo '    if ! ldconfig -p 2>/dev/null | grep -q "/usr/lib/wsl/lib/"; then'; \
+        echo '        sudo ldconfig 2>/dev/null || true'; \
+        echo '    fi'; \
+        echo 'fi'; \
+    } > /etc/profile.d/wsl-gpu.sh
 
 RUN userdel -r node 2>/dev/null || true \
     && useradd -m -u 1000 -s /usr/bin/zsh roby \
