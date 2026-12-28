@@ -74,6 +74,8 @@ check_host_paths() {
         || echo "warning: $HOME/.config/bluesky not found — bluesky config will not be mounted in the container" >&2
     [[ -d "$HOME/.config/deviantart" ]] \
         || echo "warning: $HOME/.config/deviantart not found — deviantart config will not be mounted in the container" >&2
+    [[ -d "$HOME/.config/google" ]] \
+        || echo "warning: $HOME/.config/google not found — google config will not be mounted in the container" >&2
     [[ -f "$HOME/.gitconfig" ]] \
         || echo "warning: $HOME/.gitconfig not found — set user.name/user.email on the host first" >&2
     [[ -d "$HOME/.ssh" ]] \
@@ -134,6 +136,7 @@ extra_mounts=()
 [[ -d "$HOME/.gemini" ]] && extra_mounts+=(-v "$HOME/.gemini:/home/roby/.gemini")
 [[ -d "$HOME/.config/bluesky" ]] && extra_mounts+=(-v "$HOME/.config/bluesky:/home/roby/.config/bluesky:ro")
 [[ -d "$HOME/.config/deviantart" ]] && extra_mounts+=(-v "$HOME/.config/deviantart:/home/roby/.config/deviantart:ro")
+[[ -d "$HOME/.config/google" ]] && extra_mounts+=(-v "$HOME/.config/google:/home/roby/.config/google:ro")
 [[ -d /data/littlebrain ]] && extra_mounts+=(-v /data/littlebrain:/data/littlebrain)
 # WSL2 GPU / CUDA passthrough: exposes the host Windows NVIDIA driver via
 # /dev/dxg and /usr/lib/wsl (lib + drivers) without needing nvidia-ctk/CDI.
